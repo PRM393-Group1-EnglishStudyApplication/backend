@@ -434,6 +434,30 @@ const options: swaggerJSDoc.Options = {
             body: { type: 'string', minLength: 1, default: 'Day la thong bao test tu backend.' },
           },
         },
+        ChatRequest: {
+          type: 'object',
+          required: ['message'],
+          properties: {
+            message: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 2000,
+              example: 'Phan biet giup minh "make" va "do"',
+            },
+            history: {
+              type: 'array',
+              description: 'Lich su hoi thoai do frontend tu giu (chat nhieu luot). Toi da 20 luot.',
+              items: {
+                type: 'object',
+                required: ['role', 'text'],
+                properties: {
+                  role: { type: 'string', enum: ['user', 'assistant'] },
+                  text: { type: 'string', example: 'Hello' },
+                },
+              },
+            },
+          },
+        },
         SubmitLessonRequest: {
           type: 'object',
           required: ['answers'],
@@ -469,6 +493,7 @@ const options: swaggerJSDoc.Options = {
       { name: 'TTS' },
       { name: 'Uploads' },
       { name: 'Notifications' },
+      { name: 'Chatbot' },
       { name: 'Webhooks' },
     ],
     paths: {
@@ -1025,6 +1050,24 @@ const options: swaggerJSDoc.Options = {
           summary: 'Lich su thong bao da gui',
           security: [{ bearerAuth: [] }],
           responses: { 200: { description: 'Notification logs' }, 401: { description: 'Unauthorized' } },
+        },
+      },
+      '/api/chat': {
+        post: {
+          tags: ['Chatbot'],
+          summary: 'Hoi chatbot AI ve tu vung / ngu phap / phat am',
+          description:
+            'Goi Kimi (Moonshot AI). Gui "message" (bat buoc) va "history" (tuy chon, frontend tu giu de chat nhieu luot). Tra ve JSON { reply }.',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ChatRequest' } } },
+          },
+          responses: {
+            200: { description: 'Cau tra loi cua chatbot: { reply }' },
+            400: { description: 'message khong hop le' },
+            502: { description: 'Dich vu AI ben thu 3 loi' },
+            503: { description: 'Chatbot chua cau hinh (thieu KIMI_API_KEY)' },
+          },
         },
       },
       '/api/notifications/test': {

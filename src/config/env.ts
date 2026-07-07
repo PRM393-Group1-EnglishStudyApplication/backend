@@ -41,6 +41,15 @@ export const env = {
     maxLength: Number(process.env.TTS_MAX_LENGTH) || 200,
   },
 
+  // 6.2 - Chatbot AI (Kimi / Moonshot AI, tuong thich OpenAI). Lay key tai https://platform.moonshot.ai
+  kimi: {
+    apiKey: process.env.KIMI_API_KEY || '',
+    model: process.env.KIMI_MODEL || 'moonshot-v1-8k',
+    // Ban quoc te: https://api.moonshot.ai/v1 | Ban Trung Quoc: https://api.moonshot.cn/v1
+    baseUrl: process.env.KIMI_BASE_URL || 'https://api.moonshot.ai/v1',
+    maxTokens: Number(process.env.KIMI_MAX_TOKENS) || 1024,
+  },
+
   // 6.1 - Push notification qua FCM. Neu khong cau hinh serverKey -> chay che do "log".
   fcm: {
     serverKey: process.env.FCM_SERVER_KEY || '',

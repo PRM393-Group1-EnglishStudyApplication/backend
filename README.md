@@ -33,6 +33,13 @@ FCM_SERVER_KEY=
 FCM_ENDPOINT=https://fcm.googleapis.com/fcm/send
 NOTIFICATIONS_SCHEDULER_ENABLED=false
 
+# Chatbot AI (6.2) - bat buoc khi dung POST /api/chat. Lay key tai https://platform.moonshot.ai (Kimi)
+KIMI_API_KEY=
+KIMI_MODEL=moonshot-v1-8k
+# Ban quoc te: https://api.moonshot.ai/v1 | Ban Trung Quoc (kimi.moonshot.cn): https://api.moonshot.cn/v1
+KIMI_BASE_URL=https://api.moonshot.ai/v1
+KIMI_MAX_TOKENS=1024
+
 # AWS S3 (upload anh) - bat buoc khi dung POST /api/uploads/image
 AWS_REGION=ap-southeast-1
 AWS_ACCESS_KEY_ID=
@@ -205,6 +212,28 @@ Trả về `{ key, url, bucket, contentType, size }`. Cần cấu hình các bi�
 - `PUT /api/notifications/reminders/me`
 - `GET /api/notifications/me`
 - `POST /api/notifications/test`
+- `POST /api/chat`
+
+## Chatbot AI (Kimi / Moonshot)
+
+Chatbot trả lời câu hỏi về **từ vựng / ngữ pháp / phát âm** bằng Kimi (Moonshot AI, API tương thích chuẩn OpenAI). Cần cấu hình `KIMI_API_KEY` (xem mục Environment). Endpoint **stateless** — frontend tự giữ lịch sử và gửi qua trường `history` để chat nhiều lượt.
+
+```http
+POST /api/chat
+Content-Type: application/json
+```
+
+```json
+{
+  "message": "Phan biet giup minh \"make\" va \"do\"",
+  "history": [
+    { "role": "user", "text": "Hello" },
+    { "role": "assistant", "text": "Chao ban! Minh co the giup gi ve tieng Anh?" }
+  ]
+}
+```
+
+Trả về `{ "reply": "..." }`. Nếu chưa cấu hình `KIMI_API_KEY` → `503`.
 
 ## Text-to-Speech (TTS)
 
