@@ -494,6 +494,7 @@ const options: swaggerJSDoc.Options = {
       { name: 'Uploads' },
       { name: 'Notifications' },
       { name: 'Chatbot' },
+      { name: 'Practice' },
       { name: 'Webhooks' },
     ],
     paths: {
@@ -925,6 +926,70 @@ const options: swaggerJSDoc.Options = {
           security: [{ bearerAuth: [] }],
           responses: { 200: { description: 'Refilled' }, 401: { description: 'Unauthorized' } },
         },
+      },
+      '/api/practice/pack': {
+        get: {
+          tags: ['Practice'],
+          summary: 'Generate random practice pack of 10 exercises',
+          security: [{ bearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Generated practice exercises',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        _id: { type: 'string' },
+                        lesson_id: { type: 'string' },
+                        question: { type: 'string' },
+                        exercise_type: { type: 'string' },
+                        level: { type: 'string' },
+                        correct_answer: { type: 'string' },
+                        options: {
+                          type: 'array',
+                          items: { $ref: '#/components/schemas/ExerciseOption' }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            400: { description: 'Ngan hang cau hoi chua du 10 cau de luyen tap' },
+            401: { description: 'Unauthorized' }
+          }
+        }
+      },
+      '/api/practice/submit': {
+        post: {
+          tags: ['Practice'],
+          summary: 'Submit practice pack answers',
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/SubmitLessonRequest' }
+              }
+            }
+          },
+          responses: {
+            200: {
+              description: 'Practice submission result',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/SubmitLessonResult' }
+                }
+              }
+            },
+            400: { description: 'Yeu cau khong hop le / thieu ID / duplicate ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Out of hearts' }
+          }
+        }
       },
       '/api/achievements': {
         get: { tags: ['Achievements'], summary: 'List achievements', responses: { 200: { description: 'Achievements' } } },
