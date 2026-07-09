@@ -1,14 +1,14 @@
 import { ApiError } from '../../utils/ApiError.js';
-import { getWeekStartDate, toObjectId } from '../../utils/mongo.js';
+import { toObjectId } from '../../utils/mongo.js';
 import { calculateScore, isAnswerCorrect, isPassing } from './scoring.js';
-import { AchievementModel, UserAchievementModel } from '../achievements/model.js';
-import { ExerciseModel, ExerciseOptionModel } from '../exercises/model.js';
+import { composeDraw, shuffle, LESSON_DRAW_SIZE, PACK_MIX } from '../practice/composition.js';
+import { ExerciseModel, ExerciseOptionModel, type ExerciseLevel } from '../exercises/model.js';
 import { applyLessonHeartCost } from '../hearts/service.js';
-import { LeaderboardModel } from '../leaderboard/model.js';
-import { UserModel, type UserDocument } from '../auth/model.js';
+import { type UserDocument } from '../auth/model.js';
 import { UserExerciseAnswerModel, UserProgressModel } from '../progress/model.js';
 import { LessonVocabularyModel, VocabularyModel } from '../vocabulary/model.js';
 import { LessonModel, type ILesson } from './model.js';
+import { awardXpAndCollectAchievements } from './rewards.js';
 
 type SubmittedAnswer = {
   exerciseId: string;
@@ -19,6 +19,30 @@ export function listLessonsByUnit(unitId: string) {
   return LessonModel.find({ unit_id: toObjectId(unitId, 'unitId') }).sort({ order_index: 1 }).lean();
 }
 
+// Rut ngau nhien toi da LESSON_DRAW_SIZE cau theo ti le do kho; bai it cau thi tra het (xao thu tu).
+export function drawLessonExercises<T extends { level: ExerciseLevel }>(pool: T[]): T[] {
+  if (pool.length <= LESSON_DRAW_SIZE) {
+    return shuffle(pool);
+  }
+
+  const byLevel: Record<ExerciseLevel, T[]> = { easy: [], medium: [], hard: [] };
+  for (const exercise of pool) {
+    byLevel[exercise.level].push(exercise);
+  }
+
+  const take = composeDraw(
+    { easy: byLevel.easy.length, medium: byLevel.medium.length, hard: byLevel.hard.length },
+    LESSON_DRAW_SIZE,
+    PACK_MIX
+  );
+
+  const drawn = (['easy', 'medium', 'hard'] as const).flatMap((level) =>
+    shuffle(byLevel[level]).slice(0, take[level])
+  );
+
+  return shuffle(drawn);
+}
+
 export async function getLessonDetail(id: string) {
   const lesson = await LessonModel.findById(toObjectId(id)).lean();
   if (!lesson) {
@@ -27,7 +51,8 @@ export async function getLessonDetail(id: string) {
 
   const links = await LessonVocabularyModel.find({ lesson_id: lesson._id }).lean();
   const vocabulary = await VocabularyModel.find({ _id: { $in: links.map((link) => link.vocabulary_id) } }).lean();
-  const exercises = await ExerciseModel.find({ lesson_id: lesson._id }).sort({ order_index: 1 }).lean();
+  const pool = await ExerciseModel.find({ lesson_id: lesson._id }).sort({ order_index: 1 }).lean();
+  const exercises = drawLessonExercises(pool);
   const options = await ExerciseOptionModel.find({ exercise_id: { $in: exercises.map((exercise) => exercise._id) } }).lean();
 
   return {
@@ -67,13 +92,22 @@ export async function submitLesson(user: UserDocument, lessonId: string, answers
     throw ApiError.notFound('Lesson khong ton tai.');
   }
 
-  const exercises = await ExerciseModel.find({ lesson_id: lessonObjectId }).sort({ order_index: 1 });
-  if (!exercises.length) {
-    throw ApiError.badRequest('Lesson chua co exercise.');
+  if (!answers.length) {
+    throw ApiError.badRequest('Danh sach cau tra loi trong.');
+  }
+
+  const answerMap = new Map(answers.map((answer) => [answer.exerciseId, answer.userAnswer ?? '']));
+  if (answerMap.size !== answers.length) {
+    throw ApiError.badRequest('Danh sach cau hoi khong hop le.');
+  }
+
+  const exerciseIds = [...answerMap.keys()].map((id) => toObjectId(id, 'exerciseId'));
+  const exercises = await ExerciseModel.find({ _id: { $in: exerciseIds }, lesson_id: lessonObjectId });
+  if (exercises.length !== answerMap.size) {
+    throw ApiError.badRequest('Danh sach cau hoi khong hop le.');
   }
 
   const options = await ExerciseOptionModel.find({ exercise_id: { $in: exercises.map((exercise) => exercise._id) } });
-  const answerMap = new Map(answers.map((answer) => [answer.exerciseId, answer.userAnswer ?? '']));
   let correctAnswers = 0;
   const answerDocs = [];
 
@@ -123,40 +157,7 @@ export async function submitLesson(user: UserDocument, lessonId: string, answers
       { upsert: true, new: true, runValidators: true }
     );
 
-    const updatedUser = await UserModel.findByIdAndUpdate(
-      user._id,
-      { $inc: { total_xp: earnedXp } },
-      { new: true, runValidators: true }
-    );
-
-    await LeaderboardModel.findOneAndUpdate(
-      { user_id: user._id, week_start_date: getWeekStartDate() },
-      { $inc: { xp: earnedXp } },
-      { upsert: true, new: true, runValidators: true }
-    );
-
-    if (updatedUser) {
-      const achievements = await AchievementModel.find({
-        required_xp: { $lte: updatedUser.total_xp },
-      }).lean();
-
-      const created = [];
-      for (const achievement of achievements) {
-        const exists = await UserAchievementModel.exists({
-          user_id: user._id,
-          achievement_id: achievement._id,
-        });
-        if (!exists) {
-          await UserAchievementModel.create({
-            user_id: user._id,
-            achievement_id: achievement._id,
-            unlocked_at: new Date(),
-          });
-          created.push(achievement);
-        }
-      }
-      unlockedAchievements = created;
-    }
+    unlockedAchievements = await awardXpAndCollectAchievements(user._id, earnedXp);
   } else {
     await UserProgressModel.findOneAndUpdate(
       { user_id: user._id, lesson_id: lesson._id },

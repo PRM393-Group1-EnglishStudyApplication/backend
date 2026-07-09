@@ -648,6 +648,8 @@ const options: swaggerJSDoc.Options = {
         get: {
           tags: ['Lessons'],
           summary: 'Get lesson detail with vocabulary, exercises, and options',
+          description:
+            'Exercises are a fresh random draw per request: up to 10 questions mixed by difficulty (5 easy / 3 medium / 2 hard when the pool allows); lessons with 10 or fewer exercises return all of them in shuffled order.',
           parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
           responses: { 200: { description: 'Lesson detail' } },
         },
@@ -672,6 +674,8 @@ const options: swaggerJSDoc.Options = {
         post: {
           tags: ['Lessons'],
           summary: 'Submit lesson answers',
+          description:
+            'Scores exactly the submitted answers (the drawn subset). Every exerciseId must be distinct and belong to this lesson, otherwise 400.',
           security: [{ bearerAuth: [] }],
           parameters: [{ in: 'path', name: 'lessonId', required: true, schema: { type: 'string' } }],
           requestBody: {
