@@ -1,0 +1,275 @@
+# Inject questions into a lesson via the admin API.
+#
+# Usage (VS Code "REST Client" extension, or copy as curl):
+#   1. Set @lessonId below (use the "List lessons of a unit" request to find one).
+#   2. Set @token to a Clerk session JWT of an ADMIN user
+#      (easiest: run the Flutter app signed in as admin and copy the Bearer token
+#      from the Dio log, or authorize in Swagger UI at {{baseUrl}}/api-docs).
+#   3. Send the POST requests. Each creates one exercise; multiple_choice
+#      requests create their options inline.
+#
+# The set below is 15 questions: 6 easy, 5 medium, 4 hard — enough to see the
+# random draw pick 10 (5/3/2) on GET /api/lessons/{{lessonId}}.
+
+@baseUrl = http://localhost:5001
+@token = eyJhbGciOiJSUzI1NiIsImNhdCI6ImNsX0I3ZDRQRDExMUFBQSIsImtpZCI6Imluc18zRjMwSHAxVExZcmZrVTZxbnM3MXdqb1gyUEMiLCJvaWF0IjoxNzgzNjA5NDIyLCJ0eXAiOiJKV1QifQ.eyJleHAiOjE3ODM2MDk0ODIsImZ2YSI6WzcsLTFdLCJpYXQiOjE3ODM2MDk0MjIsImlzcyI6Imh0dHBzOi8vZml0LWJlZXRsZS0xMC5jbGVyay5hY2NvdW50cy5kZXYiLCJuYmYiOjE3ODM2MDk0MTIsInNpZCI6InNlc3NfM0dHcnlXMWNZYjhGVVNmTEFRSUFLTHQ4U2ZnIiwic3RzIjoiYWN0aXZlIiwic3ViIjoidXNlcl8zRjl1ZzlGclRsZ2ZSR1VsYUVVdGVqYXRRVzkiLCJ2IjoyfQ.GDBI1LgM4OfWE_2D_7d6uEFAzPBcikFZ_duf7Tafch9wahbV4kKiDVprom3aK1LU7lXBaCcG6m8qA4JYFd1HUtZzb9y5MIdoTgXTNIMd_mplc8OIU978ru6uLS-PREiXh-BhL5UteK22gsLUIKznhvsYm706uHyRRanImfbPtSbtwoqAUUTbMMkTLXYEpX-E8y6wz6ShZJlJFmSegrVJxi9E83-tf3ruE6xRV6YvjPdVeBOA5M1E9xjneAiNT5n0YTUKE-w20OAaSWMjAa8OyxgAIQiD38AvSOnPRAhecyiQ-1_rgiLkvh88etMLEdISybpBe_7Bl2kMGWZoKW3f3w
+@lessonId = 6a4e151745b5f7c142e2a56f
+
+### Find a lesson id: list courses
+GET {{baseUrl}}/api/courses
+
+### Find a lesson id: units of a course
+GET {{baseUrl}}/api/courses/COURSE_ID_HERE/units
+
+### Find a lesson id: lessons of a unit
+GET {{baseUrl}}/api/units/UNIT_ID_HERE/lessons
+
+### ===================== EASY (6) =====================
+
+### E1 - multiple choice
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Choose the correct meaning of 'goodbye'.",
+  "exercise_type": "multiple_choice",
+  "level": "easy",
+  "correct_answer": "tam biet",
+  "order_index": 4,
+  "options": [
+    { "option_text": "tam biet", "is_correct": true },
+    { "option_text": "xin chao", "is_correct": false },
+    { "option_text": "cam on", "is_correct": false }
+  ]
+}
+
+### E2 - multiple choice
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Choose the correct meaning of 'cat'.",
+  "exercise_type": "multiple_choice",
+  "level": "easy",
+  "correct_answer": "con meo",
+  "order_index": 5,
+  "options": [
+    { "option_text": "con meo", "is_correct": true },
+    { "option_text": "con cho", "is_correct": false },
+    { "option_text": "con ca", "is_correct": false }
+  ]
+}
+
+### E3 - translate
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Translate: yes",
+  "exercise_type": "translate",
+  "level": "easy",
+  "correct_answer": "vang",
+  "order_index": 6
+}
+
+### E4 - translate
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Translate: no",
+  "exercise_type": "translate",
+  "level": "easy",
+  "correct_answer": "khong",
+  "order_index": 7
+}
+
+### E5 - fill blank
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Fill blank: Good ___! (buoi sang)",
+  "exercise_type": "fill_blank",
+  "level": "easy",
+  "correct_answer": "morning",
+  "order_index": 8
+}
+
+### E6 - multiple choice
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Choose the correct meaning of 'water'.",
+  "exercise_type": "multiple_choice",
+  "level": "easy",
+  "correct_answer": "nuoc",
+  "order_index": 9,
+  "options": [
+    { "option_text": "nuoc", "is_correct": true },
+    { "option_text": "lua", "is_correct": false },
+    { "option_text": "dat", "is_correct": false }
+  ]
+}
+
+### ===================== MEDIUM (5) =====================
+
+### M1 - translate
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Translate: How are you?",
+  "exercise_type": "translate",
+  "level": "medium",
+  "correct_answer": "ban khoe khong",
+  "order_index": 10
+}
+
+### M2 - fill blank
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Fill blank: I ___ a student.",
+  "exercise_type": "fill_blank",
+  "level": "medium",
+  "correct_answer": "am",
+  "order_index": 11
+}
+
+### M3 - multiple choice
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Which sentence is correct?",
+  "exercise_type": "multiple_choice",
+  "level": "medium",
+  "correct_answer": "She goes to school every day.",
+  "order_index": 12,
+  "options": [
+    { "option_text": "She goes to school every day.", "is_correct": true },
+    { "option_text": "She go to school every day.", "is_correct": false },
+    { "option_text": "She going to school every day.", "is_correct": false }
+  ]
+}
+
+### M4 - fill blank
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Fill blank: They ___ playing football now.",
+  "exercise_type": "fill_blank",
+  "level": "medium",
+  "correct_answer": "are",
+  "order_index": 13
+}
+
+### M5 - translate
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Translate: See you tomorrow",
+  "exercise_type": "translate",
+  "level": "medium",
+  "correct_answer": "hen gap lai ngay mai",
+  "order_index": 14
+}
+
+### ===================== HARD (4) =====================
+
+### H1 - fill blank
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Fill blank: If I ___ rich, I would travel the world.",
+  "exercise_type": "fill_blank",
+  "level": "hard",
+  "correct_answer": "were",
+  "order_index": 15
+}
+
+### H2 - multiple choice
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Choose the word closest in meaning to 'essential'.",
+  "exercise_type": "multiple_choice",
+  "level": "hard",
+  "correct_answer": "necessary",
+  "order_index": 16,
+  "options": [
+    { "option_text": "necessary", "is_correct": true },
+    { "option_text": "optional", "is_correct": false },
+    { "option_text": "temporary", "is_correct": false },
+    { "option_text": "typical", "is_correct": false }
+  ]
+}
+
+### H3 - fill blank
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Fill blank: By next year, she will ___ finished her degree.",
+  "exercise_type": "fill_blank",
+  "level": "hard",
+  "correct_answer": "have",
+  "order_index": 17
+}
+
+### H4 - translate
+POST {{baseUrl}}/api/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "lesson_id": "{{lessonId}}",
+  "question": "Translate: Practice makes perfect",
+  "exercise_type": "translate",
+  "level": "hard",
+  "correct_answer": "co cong mai sat co ngay nen kim",
+  "order_index": 18
+}
+
+### ===================== VERIFY =====================
+
+### Full pool (admin view - all exercises, ordered)
+GET {{baseUrl}}/api/lessons/{{lessonId}}/exercises
+
+### Learner view - should return a random draw of 10 (5 easy / 3 medium / 2 hard)
+GET {{baseUrl}}/api/lessons/{{lessonId}}

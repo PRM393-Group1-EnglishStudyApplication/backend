@@ -14,12 +14,14 @@ const lessonSchema = z.object({
 const updateLessonSchema = lessonSchema.partial();
 
 const submitSchema = z.object({
-  answers: z.array(
-    z.object({
-      exerciseId: z.string().min(1),
-      userAnswer: z.string().optional(),
-    })
-  ),
+  answers: z
+    .array(
+      z.object({
+        exerciseId: z.string().min(1),
+        userAnswer: z.string().optional(),
+      })
+    )
+    .min(1),
 });
 
 export const getLessonsByUnit = asyncHandler(async (req, res) => {
