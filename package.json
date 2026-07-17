@@ -12,7 +12,7 @@
     "db:seed": "tsx src/seed.ts",
     "db:inject": "tsx src/inject-questions.ts",
     "lint": "eslint .",
-    "test": "node --import tsx --test src/utils/utils.test.ts src/modules/lessons/scoring.test.ts src/modules/lessons/lesson-draw.test.ts src/modules/tts/tts.test.ts src/modules/notifications/reminder.test.ts src/modules/favorites/favorites.test.ts src/modules/hearts/hearts.test.ts src/modules/practice/practice.test.ts"
+    "test": "node --import tsx --test src/utils/utils.test.ts src/modules/lessons/scoring.test.ts src/modules/lessons/lesson-draw.test.ts src/modules/tts/tts.test.ts src/modules/notifications/reminder.test.ts src/modules/favorites/favorites.test.ts src/modules/hearts/hearts.test.ts src/modules/practice/practice.test.ts src/modules/multiplayer/multiplayer.test.ts"
   },
   "keywords": [
     "express",
@@ -35,6 +35,7 @@
     "mongoose": "^9.7.0",
     "morgan": "^1.10.0",
     "multer": "^2.2.0",
+    "socket.io": "^4.8.3",
     "svix": "^1.95.2",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1",
