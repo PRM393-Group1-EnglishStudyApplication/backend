@@ -10,9 +10,11 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "db:seed": "tsx src/seed.ts",
+    "db:seed:additive": "tsx src/seed-additive.ts",
+    "db:seed:additive2": "tsx src/seed-additive-2.ts",
     "db:inject": "tsx src/inject-questions.ts",
     "lint": "eslint .",
-    "test": "node --import tsx --test src/utils/utils.test.ts src/modules/lessons/scoring.test.ts src/modules/lessons/lesson-draw.test.ts src/modules/tts/tts.test.ts src/modules/notifications/reminder.test.ts src/modules/favorites/favorites.test.ts src/modules/hearts/hearts.test.ts src/modules/practice/practice.test.ts"
+    "test": "node --import tsx --test src/utils/utils.test.ts src/modules/lessons/scoring.test.ts src/modules/lessons/lesson-draw.test.ts src/modules/tts/tts.test.ts src/modules/notifications/reminder.test.ts src/modules/favorites/favorites.test.ts src/modules/hearts/hearts.test.ts src/modules/practice/practice.test.ts src/modules/explanations/parse.test.ts src/modules/explanations/rateLimiter.test.ts src/modules/explanations/explanations.test.ts src/modules/exercises/exercises.test.ts src/modules/flashcards/leitner.test.ts src/modules/flashcards/flashcards.test.ts"
   },
   "keywords": [
     "express",

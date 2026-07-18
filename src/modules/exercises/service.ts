@@ -1,5 +1,6 @@
 import { ApiError } from '../../utils/ApiError.js';
 import { toObjectId } from '../../utils/mongo.js';
+import { clearExplanationCache } from '../explanations/service.js';
 import { ExerciseModel, ExerciseOptionModel, type IExercise, type IExerciseOption } from './model.js';
 
 export async function listExercisesWithOptions(lessonId: string) {
@@ -43,6 +44,8 @@ export async function updateExercise(id: string, payload: Partial<IExercise>) {
   if (!exercise) {
     throw ApiError.notFound('Exercise khong ton tai.');
   }
+  // Cau hoi/dap an dung co the da doi -> giai thich AI cache cu khong con dung (Requirement 2, FR-6)
+  await clearExplanationCache(exercise._id.toString());
   return exercise;
 }
 
@@ -53,11 +56,15 @@ export async function deleteExercise(id: string) {
     throw ApiError.notFound('Exercise khong ton tai.');
   }
   await ExerciseOptionModel.deleteMany({ exercise_id: exerciseId });
+  await clearExplanationCache(exerciseId.toString());
   return exercise;
 }
 
-export function createExerciseOption(payload: IExerciseOption) {
-  return ExerciseOptionModel.create(payload);
+export async function createExerciseOption(payload: IExerciseOption) {
+  const option = await ExerciseOptionModel.create(payload);
+  // Them option moi co the doi dap an dung cua exercise -> cache giai thich cu khong con dung
+  await clearExplanationCache(payload.exercise_id.toString());
+  return option;
 }
 
 export async function updateExerciseOption(id: string, payload: Partial<IExerciseOption>) {
@@ -65,6 +72,7 @@ export async function updateExerciseOption(id: string, payload: Partial<IExercis
   if (!option) {
     throw ApiError.notFound('Exercise option khong ton tai.');
   }
+  await clearExplanationCache(option.exercise_id.toString());
   return option;
 }
 
@@ -73,6 +81,7 @@ export async function deleteExerciseOption(id: string) {
   if (!option) {
     throw ApiError.notFound('Exercise option khong ton tai.');
   }
+  await clearExplanationCache(option.exercise_id.toString());
   return option;
 }
 
