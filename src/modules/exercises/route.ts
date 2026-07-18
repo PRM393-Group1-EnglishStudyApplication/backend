@@ -11,6 +11,7 @@ import {
   removeExerciseOption,
   reorderOptions,
 } from './controller.js';
+import { importUpload, postImportExercises, getImportTemplate } from './import.controller.js';
 
 export const exercisesRouter = Router();
 export const lessonExercisesRouter = Router({ mergeParams: true });
@@ -19,7 +20,9 @@ export const exerciseOptionsRouter = Router();
 const adminOnly = [requireAuth, requireRole('admin')];
 
 lessonExercisesRouter.get('/', getExercisesByLesson);
+lessonExercisesRouter.post('/import', ...adminOnly, importUpload.single('file'), postImportExercises);
 
+exercisesRouter.get('/import/template.csv', ...adminOnly, getImportTemplate);
 exercisesRouter.get('/:id', getExerciseById);
 exercisesRouter.post('/', ...adminOnly, postExercise);
 exercisesRouter.put('/:id', ...adminOnly, putExercise);
