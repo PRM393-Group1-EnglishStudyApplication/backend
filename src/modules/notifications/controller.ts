@@ -2,8 +2,13 @@ import { z } from 'zod';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { sendSuccess } from '../../utils/ApiResponse.js';
 import { devicePlatforms } from './model.js';
-import { isValidTimeString } from './reminder.js';
 import {
+  MAX_TZ_OFFSET_MINUTES,
+  MIN_TZ_OFFSET_MINUTES,
+  isValidTimeString,
+} from './reminder.js';
+import {
+  NOTIFICATION_TYPE_STREAK,
   getReminderSetting,
   listMyNotifications,
   registerDeviceToken,
@@ -21,6 +26,13 @@ export const reminderSettingSchema = z.object({
   enabled: z.boolean().optional(),
   time: z.string().refine(isValidTimeString, 'time phai dang HH:mm (24h)').optional(),
   days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  // Gio dia phuong cua thiet bi so voi UTC (VN = 420). App gui kem moi lan luu.
+  tz_offset_minutes: z
+    .number()
+    .int()
+    .min(MIN_TZ_OFFSET_MINUTES)
+    .max(MAX_TZ_OFFSET_MINUTES)
+    .optional(),
 });
 
 export const testNotificationSchema = z.object({
@@ -54,10 +66,12 @@ export const listNotifications = asyncHandler(async (req, res) => {
 
 export const sendTestNotification = asyncHandler(async (req, res) => {
   const { title, body } = req.body as z.infer<typeof testNotificationSchema>;
+  // Gui kem data payload that de demo/kiem tra ca duong deep-link, khong chi rieng push.
   const result = await sendNotificationToUser(
     req.user!._id.toString(),
     title ?? 'Thong bao thu nghiem',
-    body ?? 'Day la thong bao test tu backend.'
+    body ?? 'Day la thong bao test tu backend.',
+    { type: NOTIFICATION_TYPE_STREAK, data: { route: 'learn', lesson_id: '' } }
   );
   return sendSuccess(res, result, 'Test notification dispatched');
 });

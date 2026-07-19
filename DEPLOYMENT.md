@@ -28,10 +28,9 @@ Authorization: Bearer <clerk_session_token>
 | `TTS_BASE_URL` | không | Google Translate TTS | Endpoint dịch vụ TTS (6.0) |
 | `TTS_DEFAULT_LANG` | không | en | Ngôn ngữ TTS mặc định |
 | `TTS_MAX_LENGTH` | không | 200 | Giới hạn ký tự mỗi lần TTS |
-| `FCM_SERVER_KEY` | không | _(trống)_ | Server key FCM (6.1). Trống → chế độ log |
-| `FCM_ENDPOINT` | không | fcm.googleapis.com/fcm/send | Endpoint gửi push |
+| `FIREBASE_SERVICE_ACCOUNT` | không | _(trống)_ | Service account JSON (1 dòng) để gửi FCM (6.1). Trống → chế độ log |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` | không | _(trống)_ | Thay thế cho biến trên: đường dẫn tới file JSON |
 | `NOTIFICATIONS_SCHEDULER_ENABLED` | không | false | `true` để bật bộ lập lịch nhắc học (chạy mỗi 60s) |
-| `REMINDER_TITLE` / `REMINDER_BODY` | không | _(có sẵn)_ | Nội dung nhắc học mặc định |
 
 ## 3. Chạy local
 

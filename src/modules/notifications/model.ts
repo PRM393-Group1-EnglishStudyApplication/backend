@@ -27,8 +27,13 @@ export const DeviceTokenModel = model<IDeviceToken>('DeviceToken', deviceTokenSc
 export interface IReminderSetting {
   user_id: Types.ObjectId;
   enabled: boolean;
-  time: string; // 'HH:mm' theo gio UTC
+  time: string; // 'HH:mm' theo gio dia phuong cua user
   days: number[]; // 0=CN ... 6=Thu7. Rong = moi ngay
+  // So phut cong vao UTC de ra gio dia phuong (VN = 420). App gui len khi luu cai dat.
+  // Mac dinh 0 = UTC, giu nguyen hanh vi cu cho ban ghi tao truoc khi co field nay.
+  tz_offset_minutes: number;
+  // Lan gui gan nhat, dung de khong gui trung trong cung mot ngay dia phuong.
+  last_sent_at?: Date | null;
   updated_at?: Date;
 }
 
@@ -38,6 +43,8 @@ const reminderSettingSchema = new Schema<IReminderSetting>(
     enabled: { type: Boolean, default: true },
     time: { type: String, default: '19:00' },
     days: { type: [Number], default: [] },
+    tz_offset_minutes: { type: Number, default: 0 },
+    last_sent_at: { type: Date, default: null },
     updated_at: { type: Date, default: () => new Date() },
   },
   { versionKey: false }
@@ -54,6 +61,9 @@ export interface INotificationLog {
   user_id: Types.ObjectId;
   title: string;
   body: string;
+  // Loai thong bao, trung voi data.type gui xuong app (streak_reminder, test...).
+  // De mo cho v2 them loai moi (match_result, flashcards_due...).
+  type: string;
   provider: string;
   success: boolean;
   created_at?: Date;
@@ -64,6 +74,7 @@ const notificationLogSchema = new Schema<INotificationLog>(
     user_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     title: { type: String, required: true },
     body: { type: String, required: true },
+    type: { type: String, default: 'general' },
     provider: { type: String, default: 'log' },
     success: { type: Boolean, default: false },
     created_at: { type: Date, default: () => new Date() },
