@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { toObjectId } from '../../utils/mongo.js';
@@ -46,14 +47,56 @@ export function getReminderSetting(userId: string) {
   );
 }
 
-export function updateReminderSetting(userId: string, payload: Partial<IReminderSetting>) {
-  return ReminderSettingModel.findOneAndUpdate(
-    { user_id: toObjectId(userId, 'userId') },
-    // Xoa last_sent_at moi lan doi cai dat: neu khong, user vua nhan nhac roi doi gio
-    // sang vai phut sau se bi coi la "da gui hom nay" va khong nhan duoc gi.
-    { ...payload, last_sent_at: null, updated_at: new Date() },
-    { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
-  );
+function sameDays(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  const sortedB = [...b].sort();
+  return [...a].sort().every((day, index) => day === sortedB[index]);
+}
+
+// Lich co thuc su doi khong. Chi khi doi that moi duoc mo lai cua so gui trong ngay.
+function scheduleChanged(
+  current: IReminderSetting | null,
+  payload: Partial<IReminderSetting>
+): boolean {
+  if (!current) {
+    return true;
+  }
+  if (payload.time !== undefined && payload.time !== current.time) {
+    return true;
+  }
+  if (
+    payload.tz_offset_minutes !== undefined &&
+    payload.tz_offset_minutes !== current.tz_offset_minutes
+  ) {
+    return true;
+  }
+  if (payload.days !== undefined && !sameDays(payload.days, current.days)) {
+    return true;
+  }
+  // Bat lai sau khi tat thi coi nhu lich moi; tat di thi khong can lam gi.
+  return payload.enabled === true && current.enabled === false;
+}
+
+export async function updateReminderSetting(userId: string, payload: Partial<IReminderSetting>) {
+  const filter = { user_id: toObjectId(userId, 'userId') };
+  const current = await ReminderSettingModel.findOne(filter).lean();
+
+  const update: Record<string, unknown> = { ...payload, updated_at: new Date() };
+  // Doi gio sang vai phut sau khi hom nay da nhac roi thi van phai nhac duoc ->
+  // xoa last_sent_at. Nhung chi khi lich doi that: app dong bo lai dung gia tri cu
+  // (xay ra moi lan mo man cai dat) ma cung xoa thi user an mot push trung ngay sau do.
+  if (scheduleChanged(current, payload)) {
+    update.last_sent_at = null;
+  }
+
+  return ReminderSettingModel.findOneAndUpdate(filter, update, {
+    upsert: true,
+    new: true,
+    setDefaultsOnInsert: true,
+    runValidators: true,
+  });
 }
 
 export function listMyNotifications(userId: string, limit = 50) {
@@ -111,14 +154,6 @@ export async function sendNotificationToUser(
     if (result.tokenInvalid) {
       staleTokens.push(device.token);
     }
-    await NotificationLogModel.create({
-      user_id: userObjectId,
-      title,
-      body,
-      type,
-      provider: result.provider,
-      success: result.success,
-    });
     results.push({ token: device.token, ...result });
   }
 
@@ -127,12 +162,32 @@ export async function sendNotificationToUser(
     logger.info(`[notifications] da don ${staleTokens.length} token chet.`);
   }
 
+  const sent = results.filter((item) => item.success).length;
+
+  // Mot ban ghi cho moi lan gui, khong phai moi thiet bi: GET /api/notifications/me
+  // la lich su thong bao cua user - ho khong can thay cung mot loi nhac lap lai
+  // theo so may dang dang nhap. Chi tiet tung thiet bi tra ve trong `results`.
+  if (results.length > 0) {
+    await NotificationLogModel.create({
+      user_id: userObjectId,
+      title,
+      body,
+      type,
+      provider: results[0].provider,
+      success: sent > 0,
+    });
+  }
+
   return {
-    sent: results.filter((item) => item.success).length,
-    failed: results.filter((item) => !item.success).length,
+    sent,
+    failed: results.length - sent,
     removedTokens: staleTokens.length,
     results,
   };
+}
+
+function markReminderSent(settingId: Types.ObjectId, now: Date) {
+  return ReminderSettingModel.updateOne({ _id: settingId }, { last_sent_at: now });
 }
 
 // Quet tat ca cau hinh dang bat, gui nhac cho user den gio (chay dinh ky)
@@ -148,23 +203,38 @@ export async function dispatchDueReminders(now = new Date()) {
 
     const userId = setting.user_id.toString();
 
-    // Danh dau da xu ly trong ngay truoc khi gui: neu sau do gui loi thi cung khong
-    // spam lai moi phut trong cua so, user chi mat 1 lan nhac.
-    await ReminderSettingModel.updateOne({ _id: setting._id }, { last_sent_at: now });
+    try {
+      if (await hasStudiedToday(userId, now, setting.tz_offset_minutes)) {
+        // Danh dau da xu ly de khong hoi lai DB moi phut trong suot cua so.
+        await markReminderSent(setting._id, now);
+        skipped += 1;
+        continue;
+      }
 
-    if (await hasStudiedToday(userId, now, setting.tz_offset_minutes)) {
-      skipped += 1;
-      continue;
+      const user = await UserModel.findById(setting.user_id)
+        .select('streak_count full_name')
+        .lean();
+      const message = buildReminderMessage(user?.streak_count ?? 0, user?.full_name);
+
+      const result = await sendNotificationToUser(userId, message.title, message.body, {
+        type: NOTIFICATION_TYPE_STREAK,
+        data: { route: 'learn', lesson_id: '' },
+      });
+
+      if (result.results.length === 0) {
+        // Chua co thiet bi nao dang ky. Khong danh dau da gui de cac tick con lai
+        // trong cua so van con co hoi, phong khi user vua mo app va dang ky token.
+        continue;
+      }
+
+      await markReminderSent(setting._id, now);
+      dispatched += 1;
+    } catch (error) {
+      // Mot user loi khong duoc lam mat luot nhac cua nhung user con lai trong tick nay.
+      logger.error(
+        `[notifications] gui nhac that bai cho user ${userId}: ${(error as Error).message}`
+      );
     }
-
-    const user = await UserModel.findById(setting.user_id).select('streak_count full_name').lean();
-    const message = buildReminderMessage(user?.streak_count ?? 0, user?.full_name);
-
-    await sendNotificationToUser(userId, message.title, message.body, {
-      type: NOTIFICATION_TYPE_STREAK,
-      data: { route: 'learn', lesson_id: '' },
-    });
-    dispatched += 1;
   }
 
   if (dispatched > 0 || skipped > 0) {

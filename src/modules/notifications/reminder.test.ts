@@ -113,6 +113,44 @@ describe('reminder.isReminderDue', () => {
   it('thieu tz_offset_minutes -> hieu la UTC (tuong thich ban ghi cu)', () => {
     assert.equal(isReminderDue({ enabled: true, time: '19:00', days: [] }, at(19, 0)), true);
   });
+
+  it('gio nhac sat nua dem: cua so gui bu vat qua ngay moi', () => {
+    // 00:01 ngay 14 van la gui bu cho lich 23:58 ngay 13
+    const justAfterMidnight = new Date(Date.UTC(2026, 5, 14, 0, 1, 0));
+    assert.equal(
+      isReminderDue({ enabled: true, time: '23:58', days: [] }, justAfterMidnight),
+      true
+    );
+  });
+
+  it('gui bu qua nua dem van tinh la nhac cua ngay hom truoc', () => {
+    const justAfterMidnight = new Date(Date.UTC(2026, 5, 14, 0, 1, 0));
+
+    // days=[6] la thu 7 (ngay 13), khong phai chu nhat (ngay 14)
+    assert.equal(
+      isReminderDue({ enabled: true, time: '23:58', days: [6] }, justAfterMidnight),
+      true
+    );
+
+    // Da gui luc 23:58 ngay 13 -> khong duoc gui lai luc 00:01 ngay 14
+    assert.equal(
+      isReminderDue(
+        {
+          enabled: true,
+          time: '23:58',
+          days: [],
+          last_sent_at: new Date(Date.UTC(2026, 5, 13, 23, 58, 0)),
+        },
+        justAfterMidnight
+      ),
+      false
+    );
+  });
+
+  it('qua xa gio nhac thi khong gui, khong nham voi truong hop vat nua dem', () => {
+    // 12:00 cach 19:00 rat xa -> khong duoc coi la "vat qua nua dem"
+    assert.equal(isReminderDue({ enabled: true, time: '19:00', days: [] }, at(12, 0)), false);
+  });
 });
 
 describe('reminder.localDayKey', () => {

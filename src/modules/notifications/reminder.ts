@@ -9,6 +9,8 @@ export const REMINDER_WINDOW_MINUTES = 5;
 export const MIN_TZ_OFFSET_MINUTES = -720;
 export const MAX_TZ_OFFSET_MINUTES = 840;
 
+const MINUTES_PER_DAY = 24 * 60;
+
 export function isValidTimeString(time: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 }
@@ -38,12 +40,16 @@ export function parseTimeToMinutes(time: string): number {
   return Number(hh) * 60 + Number(mm);
 }
 
-// Khoa ngay theo lich dia phuong cua user, dung de so "da gui hom nay chua".
-export function localDayKey(date: Date, tzOffsetMinutes?: number | null): string {
-  const local = toLocalTime(date, tzOffsetMinutes);
+// Khoa ngay tu mot thoi diem DA doi sang gio dia phuong.
+function formatDayKey(local: Date): string {
   const month = String(local.getUTCMonth() + 1).padStart(2, '0');
   const day = String(local.getUTCDate()).padStart(2, '0');
   return `${local.getUTCFullYear()}-${month}-${day}`;
+}
+
+// Khoa ngay theo lich dia phuong cua user, dung de so "da gui hom nay chua".
+export function localDayKey(date: Date, tzOffsetMinutes?: number | null): string {
+  return formatDayKey(toLocalTime(date, tzOffsetMinutes));
 }
 
 // Khoang [start, end) theo gio UTC bao tron mot ngay theo lich dia phuong cua user.
@@ -79,20 +85,31 @@ export function isReminderDue(setting: ReminderScheduleLike, now: Date): boolean
   }
 
   const local = toLocalTime(now, setting.tz_offset_minutes);
-  if (setting.days.length > 0 && !setting.days.includes(local.getUTCDay())) {
+  const currentMinutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+
+  let elapsed = currentMinutes - targetMinutes;
+  // Gio nhac sat nua dem (vd 23:58): mot tick luc 00:01 van nam trong cua so gui bu,
+  // nhung phai hieu no thuoc ve ngay hom truoc, khong phai ngay moi.
+  const wrappedMidnight = elapsed < 0 && elapsed + MINUTES_PER_DAY < REMINDER_WINDOW_MINUTES;
+  if (wrappedMidnight) {
+    elapsed += MINUTES_PER_DAY;
+  }
+  if (elapsed < 0 || elapsed >= REMINDER_WINDOW_MINUTES) {
     return false;
   }
 
-  const currentMinutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const elapsed = currentMinutes - targetMinutes;
-  if (elapsed < 0 || elapsed >= REMINDER_WINDOW_MINUTES) {
+  // Ngay ma lan nhac nay thuoc ve - dung cho ca loc thu trong tuan lan chong trung.
+  const reminderDay = wrappedMidnight
+    ? new Date(local.getTime() - MINUTES_PER_DAY * 60_000)
+    : local;
+
+  if (setting.days.length > 0 && !setting.days.includes(reminderDay.getUTCDay())) {
     return false;
   }
 
   if (
     setting.last_sent_at &&
-    localDayKey(setting.last_sent_at, setting.tz_offset_minutes) ===
-      localDayKey(now, setting.tz_offset_minutes)
+    localDayKey(setting.last_sent_at, setting.tz_offset_minutes) === formatDayKey(reminderDay)
   ) {
     return false;
   }
