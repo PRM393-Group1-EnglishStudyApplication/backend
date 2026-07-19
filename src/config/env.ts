@@ -20,6 +20,9 @@ export const env = {
     publishableKey: required('CLERK_PUBLISHABLE_KEY'),
     secretKey: required('CLERK_SECRET_KEY'),
     webhookSigningSecret: required('CLERK_WEBHOOK_SIGNING_SECRET'),
+    // Tuy chon: PEM public key (Clerk Dashboard > API Keys > JWT public key).
+    // Khi co, verifyToken chay networkless -> handshake socket khong goi mang.
+    jwtKey: process.env.CLERK_JWT_KEY || '',
   },
 
   corsOrigin: process.env.CORS_ORIGIN || '*',

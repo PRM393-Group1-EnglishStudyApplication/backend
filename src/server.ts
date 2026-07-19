@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/database.js';
 import { logger } from './config/logger.js';
 import { startReminderScheduler, stopReminderScheduler } from './modules/notifications/service.js';
+import { initMultiplayer, closeMultiplayer } from './modules/multiplayer/socket.js';
 
 let server: http.Server | null = null;
 
@@ -12,7 +13,10 @@ async function bootstrap(): Promise<void> {
     await connectDB();
     logger.info('Database connected');
 
-    server = app.listen(env.port, () => {
+    server = http.createServer(app);
+    initMultiplayer(server);
+
+    server.listen(env.port, () => {
       logger.info(`Server is running at http://localhost:${env.port}`);
       logger.info(`API docs available at http://localhost:${env.port}/api-docs`);
     });
@@ -29,6 +33,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   stopReminderScheduler();
 
   if (server) {
+    await closeMultiplayer();
     server.close(async () => {
       await disconnectDB();
       process.exit(0);
