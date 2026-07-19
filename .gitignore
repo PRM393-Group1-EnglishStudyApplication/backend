@@ -15,3 +15,7 @@ npm-debug.log*
 /.claude/
 *.tsbuildinfo
 Thumbs.db
+# Firebase service account key - khoa rieng, tuyet doi khong commit
+*service-account*.json
+*serviceAccount*.json
+firebase-adminsdk-*.json
