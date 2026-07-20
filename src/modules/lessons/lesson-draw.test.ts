@@ -177,6 +177,22 @@ describe('submitLesson subset scoring', () => {
 
     const progress = await UserProgressModel.findOne({ user_id: user._id, lesson_id: lesson._id }).lean();
     assert.equal(progress?.is_completed, true);
+    const refreshedUser = await UserModel.findById(user._id).lean();
+    assert.equal(refreshedUser?.streak_count, 1);
+  });
+
+  it('khong tang streak khi chua hoan thanh lesson', async () => {
+    const user = await createUserWithHearts();
+    const { lesson, exercises } = await createLessonWithExercises({ easy: 1, medium: 0, hard: 0 });
+
+    const result = await submitLesson(user, lesson._id.toString(), [
+      { exerciseId: exercises[0]._id.toString(), userAnswer: 'wrong' },
+    ]);
+
+    assert.equal(result.score, 0);
+    const refreshedUser = await UserModel.findById(user._id).lean();
+    assert.equal(refreshedUser?.streak_count, 0);
+    assert.equal(refreshedUser?.last_streak_at, undefined);
   });
 
   it('tu choi exerciseId cua lesson khac', async () => {

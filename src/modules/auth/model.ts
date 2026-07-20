@@ -15,6 +15,7 @@ export interface IUser {
   total_xp: number;
   current_level: UserLevel;
   streak_count: number;
+  last_streak_at?: Date;
   created_at?: Date;
 }
 
@@ -30,6 +31,7 @@ const userSchema = new Schema<IUser>(
     total_xp: { type: Number, default: 0 },
     current_level: { type: String, enum: userLevels, default: 'beginner' },
     streak_count: { type: Number, default: 0 },
+    last_streak_at: { type: Date },
     created_at: { type: Date },
   },
   { versionKey: false }
