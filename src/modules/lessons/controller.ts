@@ -22,6 +22,8 @@ const submitSchema = z.object({
       })
     )
     .min(1),
+  // FR-12: UUID sinh tai client khi lam bai offline, dung de chong double-submit khi sync retry.
+  client_submission_id: z.string().trim().min(1).max(100).optional(),
 });
 
 export const getLessonsByUnit = asyncHandler(async (req, res) => {
@@ -47,5 +49,8 @@ export const removeLesson = asyncHandler(async (req, res) => {
 
 export const submitLessonAnswers = asyncHandler(async (req, res) => {
   const payload = submitSchema.parse(req.body);
-  return sendSuccess(res, await submitLesson(req.user!, req.params.lessonId, payload.answers));
+  return sendSuccess(
+    res,
+    await submitLesson(req.user!, req.params.lessonId, payload.answers, payload.client_submission_id)
+  );
 });
