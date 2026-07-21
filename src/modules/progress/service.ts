@@ -1,5 +1,6 @@
 import { toObjectId } from '../../utils/mongo.js';
 import { LessonModel } from '../lessons/model.js';
+import { LessonVocabularyModel } from '../vocabulary/model.js';
 import { UserProgressModel } from './model.js';
 
 export async function getMyProgress(userId: string) {
@@ -22,4 +23,19 @@ export async function getMyLessonProgress(userId: string, lessonId: string) {
   }
   const lesson = await LessonModel.findById(progress.lesson_id).lean();
   return { ...progress, lesson };
+}
+
+export async function getMyLearnedVocabularyCount(userId: string): Promise<number> {
+  const completedLessonIds = await UserProgressModel.distinct('lesson_id', {
+    user_id: toObjectId(userId, 'userId'),
+    is_completed: true,
+  });
+  if (completedLessonIds.length === 0) {
+    return 0;
+  }
+
+  const vocabularyIds = await LessonVocabularyModel.distinct('vocabulary_id', {
+    lesson_id: { $in: completedLessonIds },
+  });
+  return vocabularyIds.length;
 }

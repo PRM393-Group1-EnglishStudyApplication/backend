@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { toObjectId } from '../../utils/mongo.js';
-import { UserModel } from '../auth/model.js';
+import { refreshExpiredStreak } from '../streak/service.js';
 import { PracticeAttemptModel } from '../practice/model.js';
 import { UserExerciseAnswerModel, UserProgressModel } from '../progress/model.js';
 import {
@@ -211,9 +211,7 @@ export async function dispatchDueReminders(now = new Date()) {
         continue;
       }
 
-      const user = await UserModel.findById(setting.user_id)
-        .select('streak_count full_name')
-        .lean();
+      const user = await refreshExpiredStreak(setting.user_id, now);
       const message = buildReminderMessage(user?.streak_count ?? 0, user?.full_name);
 
       const result = await sendNotificationToUser(userId, message.title, message.body, {

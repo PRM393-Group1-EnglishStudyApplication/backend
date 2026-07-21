@@ -912,6 +912,17 @@ const options: swaggerJSDoc.Options = {
           responses: { 200: { description: 'Progress list' }, 401: { description: 'Unauthorized' } },
         },
       },
+      '/api/progress/me/vocabulary-count': {
+        get: {
+          tags: ['Progress'],
+          summary: 'Count unique vocabulary from completed lessons',
+          security: [{ bearerAuth: [] }],
+          responses: {
+            200: { description: 'Learned vocabulary count' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
       '/api/progress/me/lessons/{lessonId}': {
         get: {
           tags: ['Progress'],

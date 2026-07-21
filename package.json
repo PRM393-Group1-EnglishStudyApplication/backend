@@ -10,9 +10,11 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "db:seed": "tsx src/seed.ts",
+    "db:seed:dry-run": "node scripts/dry-run-seed.mjs",
+    "db:seed:verify": "tsx scripts/verify-seed.mjs",
     "db:inject": "tsx src/inject-questions.ts",
     "lint": "eslint .",
-    "test": "node --import tsx --test src/utils/utils.test.ts src/modules/lessons/scoring.test.ts src/modules/lessons/lesson-draw.test.ts src/modules/lessons/idempotency.test.ts src/modules/tts/tts.test.ts src/modules/notifications/reminder.test.ts src/modules/notifications/notifications.test.ts src/modules/favorites/favorites.test.ts src/modules/hearts/hearts.test.ts src/modules/practice/practice.test.ts src/modules/multiplayer/multiplayer.test.ts src/modules/exercises/import.validator.test.ts"
+    "test": "node --import tsx --test src/utils/utils.test.ts src/modules/lessons/scoring.test.ts src/modules/lessons/lesson-draw.test.ts src/modules/lessons/idempotency.test.ts src/modules/streak/streak.test.ts src/modules/progress/progress.test.ts src/modules/tts/tts.test.ts src/modules/notifications/reminder.test.ts src/modules/notifications/notifications.test.ts src/modules/favorites/favorites.test.ts src/modules/hearts/hearts.test.ts src/modules/practice/practice.test.ts src/modules/multiplayer/multiplayer.test.ts src/modules/exercises/import.validator.test.ts src/seed-data/curriculum.test.ts"
   },
   "keywords": [
     "express",

@@ -10,6 +10,7 @@ import { LessonVocabularyModel, VocabularyModel } from '../vocabulary/model.js';
 import { LessonModel, type ILesson } from './model.js';
 import { ProcessedSubmissionModel } from './processed-submission.model.js';
 import { awardXpAndCollectAchievements } from './rewards.js';
+import { recordLessonCompletion } from '../streak/service.js';
 
 type SubmittedAnswer = {
   exerciseId: string;
@@ -226,6 +227,7 @@ async function scoreLessonSubmission(
     );
 
     unlockedAchievements = await awardXpAndCollectAchievements(user._id, earnedXp);
+    await recordLessonCompletion(user._id);
   } else {
     await UserProgressModel.findOneAndUpdate(
       { user_id: user._id, lesson_id: lesson._id },

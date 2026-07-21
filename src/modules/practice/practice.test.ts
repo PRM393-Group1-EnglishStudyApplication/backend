@@ -10,7 +10,12 @@ import { HeartModel } from '../hearts/model.js';
 import { AchievementModel, UserAchievementModel } from '../achievements/model.js';
 import { buildPackComposition } from './composition.js';
 import { PracticeAttemptModel } from './model.js';
-import { generatePracticePack, submitPractice } from './service.js';
+import {
+  generatePracticePack,
+  getWrongAnswerPack,
+  submitPractice,
+  submitWrongAnswerReview,
+} from './service.js';
 import { MAX_HEARTS } from '../hearts/service.js';
 
 let memoryServer: MongoMemoryServer;
@@ -333,5 +338,184 @@ describe('Practice Submission', () => {
       achievement_id: achievement._id,
     });
     assert.ok(exists);
+  });
+});
+
+describe('Wrong Answer Review', () => {
+  it('returns only exercises whose latest answer is wrong for the current user', async () => {
+    const user = await createUser();
+    const otherUser = await createUser();
+    const lessonId = new Types.ObjectId();
+    const [correctedExercise, pendingExercise, otherExercise, unclassifiedExercise] =
+      await ExerciseModel.create([
+      {
+        lesson_id: lessonId,
+        question: 'Corrected question',
+        exercise_type: 'translate',
+        level: 'easy',
+        correct_answer: 'corrected',
+        order_index: 1,
+      },
+      {
+        lesson_id: lessonId,
+        question: 'Pending question',
+        exercise_type: 'multiple_choice',
+        level: 'easy',
+        correct_answer: 'pending',
+        order_index: 2,
+      },
+      {
+        lesson_id: lessonId,
+        question: 'Other user question',
+        exercise_type: 'translate',
+        level: 'easy',
+        correct_answer: 'other',
+        order_index: 3,
+      },
+      {
+        lesson_id: lessonId,
+        question: 'Unclassified legacy answer',
+        exercise_type: 'translate',
+        level: 'easy',
+        correct_answer: 'legacy',
+        order_index: 4,
+      },
+    ]);
+    await ExerciseOptionModel.create({
+      exercise_id: pendingExercise._id,
+      option_text: 'pending',
+      is_correct: true,
+      order_index: 1,
+    });
+
+    const now = Date.now();
+    await UserExerciseAnswerModel.create([
+      {
+        user_id: user._id,
+        exercise_id: correctedExercise._id,
+        user_answer: 'wrong',
+        is_correct: false,
+        answered_at: new Date(now - 3000),
+      },
+      {
+        user_id: user._id,
+        exercise_id: correctedExercise._id,
+        user_answer: 'corrected',
+        is_correct: true,
+        answered_at: new Date(now - 1000),
+      },
+      {
+        user_id: user._id,
+        exercise_id: pendingExercise._id,
+        user_answer: 'wrong',
+        is_correct: false,
+        answered_at: new Date(now - 2000),
+      },
+      {
+        user_id: otherUser._id,
+        exercise_id: otherExercise._id,
+        user_answer: 'wrong',
+        is_correct: false,
+        answered_at: new Date(now),
+      },
+      {
+        user_id: user._id,
+        exercise_id: unclassifiedExercise._id,
+        user_answer: 'legacy answer without correctness flag',
+        answered_at: new Date(now),
+      },
+    ]);
+
+    const result = await getWrongAnswerPack(user._id.toString());
+    assert.equal(result.total, 1);
+    assert.equal(result.items.length, 1);
+    assert.equal(result.items[0]?._id, pendingExercise._id.toString());
+    assert.equal(result.items[0]?.options.length, 1);
+    assert.equal(result.items[0]?.last_user_answer, 'wrong');
+  });
+
+  it('updates latest mistake status without changing hearts, XP, or attempts', async () => {
+    const user = await createUser();
+    const lessonId = new Types.ObjectId();
+    const exercises = await ExerciseModel.create([
+      {
+        lesson_id: lessonId,
+        question: 'First review question',
+        exercise_type: 'translate',
+        level: 'easy',
+        correct_answer: 'first',
+        order_index: 1,
+      },
+      {
+        lesson_id: lessonId,
+        question: 'Second review question',
+        exercise_type: 'translate',
+        level: 'easy',
+        correct_answer: 'second',
+        order_index: 2,
+      },
+    ]);
+    await UserExerciseAnswerModel.create(
+      exercises.map((exercise) => ({
+        user_id: user._id,
+        exercise_id: exercise._id,
+        user_answer: 'wrong',
+        is_correct: false,
+        answered_at: new Date(),
+      }))
+    );
+    await HeartModel.create({
+      user_id: user._id,
+      current_hearts: 7,
+      max_hearts: MAX_HEARTS,
+      last_refill_at: new Date(),
+    });
+
+    const result = await submitWrongAnswerReview(user, [
+      {
+        exerciseId: exercises[0]._id.toString(),
+        userAnswer: 'first',
+      },
+      {
+        exerciseId: exercises[1]._id.toString(),
+        userAnswer: 'still wrong',
+      },
+    ]);
+
+    assert.deepEqual(result, {
+      totalQuestions: 2,
+      correctAnswers: 1,
+      score: 50,
+      remainingWrongAnswers: 1,
+    });
+    assert.equal((await HeartModel.findOne({ user_id: user._id }))?.current_hearts, 7);
+    assert.equal((await UserModel.findById(user._id))?.total_xp, 0);
+    assert.equal(await PracticeAttemptModel.countDocuments({ user_id: user._id }), 0);
+
+    const remaining = await getWrongAnswerPack(user._id.toString());
+    assert.equal(remaining.total, 1);
+    assert.equal(remaining.items[0]?._id, exercises[1]._id.toString());
+  });
+
+  it('rejects exercises that are not pending mistakes', async () => {
+    const user = await createUser();
+    const exercise = await ExerciseModel.create({
+      lesson_id: new Types.ObjectId(),
+      question: 'Not pending',
+      exercise_type: 'translate',
+      level: 'easy',
+      correct_answer: 'answer',
+      order_index: 1,
+    });
+
+    await assert.rejects(
+      submitWrongAnswerReview(user, [
+        {
+          exerciseId: exercise._id.toString(),
+          userAnswer: 'answer',
+        },
+      ]),
+      /khong con trong danh sach cau sai/
+    );
   });
 });
