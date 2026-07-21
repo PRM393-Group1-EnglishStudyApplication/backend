@@ -42,6 +42,7 @@ const userExerciseAnswerSchema = new Schema<IUserExerciseAnswer>(
 
 userProgressSchema.index({ user_id: 1, lesson_id: 1 }, { unique: true });
 userExerciseAnswerSchema.index({ user_id: 1, exercise_id: 1 });
+userExerciseAnswerSchema.index({ user_id: 1, answered_at: -1 });
 
 export const UserProgressModel = model<IUserProgress>('UserProgress', userProgressSchema, 'user_progress');
 export const UserExerciseAnswerModel = model<IUserExerciseAnswer>(

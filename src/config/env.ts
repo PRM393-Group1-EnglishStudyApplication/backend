@@ -20,6 +20,9 @@ export const env = {
     publishableKey: required('CLERK_PUBLISHABLE_KEY'),
     secretKey: required('CLERK_SECRET_KEY'),
     webhookSigningSecret: required('CLERK_WEBHOOK_SIGNING_SECRET'),
+    // Tuy chon: PEM public key (Clerk Dashboard > API Keys > JWT public key).
+    // Khi co, verifyToken chay networkless -> handshake socket khong goi mang.
+    jwtKey: process.env.CLERK_JWT_KEY || '',
   },
 
   corsOrigin: process.env.CORS_ORIGIN || '*',
@@ -50,14 +53,18 @@ export const env = {
     maxTokens: Number(process.env.KIMI_MAX_TOKENS) || 1024,
   },
 
-  // 6.1 - Push notification qua FCM. Neu khong cau hinh serverKey -> chay che do "log".
-  fcm: {
-    serverKey: process.env.FCM_SERVER_KEY || '',
-    endpoint: process.env.FCM_ENDPOINT || 'https://fcm.googleapis.com/fcm/send',
+  // 6.1 - Push notification qua FCM HTTP v1 (firebase-admin).
+  // Legacy API (FCM_SERVER_KEY + /fcm/send) da bi Google tat tu 07/2024 nen phai dung
+  // service account. Lay tai Firebase Console > Project settings > Service accounts >
+  // Generate new private key. Chon 1 trong 2 cach cau hinh:
+  //   FIREBASE_SERVICE_ACCOUNT      = noi dung JSON (1 dong) - tien cho Render/Docker
+  //   FIREBASE_SERVICE_ACCOUNT_PATH = duong dan toi file JSON - tien khi chay local
+  // Khong cau hinh gi -> provider chay che do "log" (in ra console, khong gui that).
+  firebase: {
+    serviceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
+    serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
   },
   notifications: {
     schedulerEnabled: process.env.NOTIFICATIONS_SCHEDULER_ENABLED === 'true',
-    defaultTitle: process.env.REMINDER_TITLE || 'Da den gio hoc roi!',
-    defaultBody: process.env.REMINDER_BODY || 'Danh vai phut on tap de giu chuoi streak nhe.',
   },
 } as const;

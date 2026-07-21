@@ -43,7 +43,7 @@ export function errorHandler(
   // Loi upload file (multer): vuot kich thuoc, sai field, ...
   if (err instanceof MulterError) {
     statusCode = 400;
-    message = err.code === 'LIMIT_FILE_SIZE' ? 'File anh vuot qua kich thuoc cho phep (5MB).' : err.message;
+    message = err.code === 'LIMIT_FILE_SIZE' ? 'Kich thuoc file vuot qua gioi han cho phep.' : err.message;
   }
 
   if (statusCode >= 500) {

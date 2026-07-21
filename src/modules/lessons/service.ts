@@ -1,5 +1,5 @@
 import { ApiError } from '../../utils/ApiError.js';
-import { toObjectId } from '../../utils/mongo.js';
+import { isDuplicateKeyError, toObjectId } from '../../utils/mongo.js';
 import { calculateScore, isAnswerCorrect, isPassing } from './scoring.js';
 import { composeDraw, shuffle, LESSON_DRAW_SIZE, PACK_MIX } from '../practice/composition.js';
 import { ExerciseModel, ExerciseOptionModel, type ExerciseLevel } from '../exercises/model.js';
@@ -8,12 +8,23 @@ import { type UserDocument } from '../auth/model.js';
 import { UserExerciseAnswerModel, UserProgressModel } from '../progress/model.js';
 import { LessonVocabularyModel, VocabularyModel } from '../vocabulary/model.js';
 import { LessonModel, type ILesson } from './model.js';
+import { ProcessedSubmissionModel } from './processed-submission.model.js';
 import { awardXpAndCollectAchievements } from './rewards.js';
+import { recordLessonCompletion } from '../streak/service.js';
 
 type SubmittedAnswer = {
   exerciseId: string;
   userAnswer?: string;
 };
+
+export interface SubmitLessonResult {
+  totalQuestions: number;
+  correctAnswers: number;
+  score: number;
+  earnedXp: number;
+  currentHearts: number;
+  unlockedAchievements: unknown[];
+}
 
 export function listLessonsByUnit(unitId: string) {
   return LessonModel.find({ unit_id: toObjectId(unitId, 'unitId') }).sort({ order_index: 1 }).lean();
@@ -85,7 +96,65 @@ export async function deleteLesson(id: string) {
   return lesson;
 }
 
-export async function submitLesson(user: UserDocument, lessonId: string, answers: SubmittedAnswer[]) {
+// FR-12: neu client gui client_submission_id (UUID sinh khi lam bai offline), dam bao
+// moi lan nop chi duoc cham dung 1 lan du client retry khi sync bi timeout roi co mang lai.
+// Khong co field nay -> hoat dong nhu cu (tuong thich nguoc).
+export async function submitLesson(
+  user: UserDocument,
+  lessonId: string,
+  answers: SubmittedAnswer[],
+  clientSubmissionId?: string
+): Promise<SubmitLessonResult> {
+  if (!clientSubmissionId) {
+    return scoreLessonSubmission(user, lessonId, answers);
+  }
+
+  // Da cham xong truoc do -> tra lai ket qua cu (idempotent replay).
+  const existing = await ProcessedSubmissionModel.findOne({
+    user_id: user._id,
+    client_submission_id: clientSubmissionId,
+  });
+  if (existing?.result) {
+    return existing.result as SubmitLessonResult;
+  }
+
+  // Giu cho id truoc khi cham (claim-first) de request song song khong cong XP 2 lan.
+  let claim = existing;
+  if (!claim) {
+    try {
+      claim = await ProcessedSubmissionModel.create({
+        user_id: user._id,
+        client_submission_id: clientSubmissionId,
+        lesson_id: toObjectId(lessonId, 'lessonId'),
+      });
+    } catch (error) {
+      if (isDuplicateKeyError(error)) {
+        // Mot request khac vua giu cho id nay. Cho ket qua cu neu da co, khong thi bao dang xu ly.
+        const concurrent = await ProcessedSubmissionModel.findOne({
+          user_id: user._id,
+          client_submission_id: clientSubmissionId,
+        });
+        if (concurrent?.result) {
+          return concurrent.result as SubmitLessonResult;
+        }
+        throw ApiError.conflict('Bai nop dang duoc xu ly, vui long thu lai sau.');
+      }
+      throw error;
+    }
+  }
+
+  const result = await scoreLessonSubmission(user, lessonId, answers);
+  claim.result = result;
+  claim.processed_at = new Date();
+  await claim.save();
+  return result;
+}
+
+async function scoreLessonSubmission(
+  user: UserDocument,
+  lessonId: string,
+  answers: SubmittedAnswer[]
+): Promise<SubmitLessonResult> {
   const lessonObjectId = toObjectId(lessonId, 'lessonId');
   const lesson = await LessonModel.findById(lessonObjectId);
   if (!lesson) {
@@ -158,6 +227,7 @@ export async function submitLesson(user: UserDocument, lessonId: string, answers
     );
 
     unlockedAchievements = await awardXpAndCollectAchievements(user._id, earnedXp);
+    await recordLessonCompletion(user._id);
   } else {
     await UserProgressModel.findOneAndUpdate(
       { user_id: user._id, lesson_id: lesson._id },

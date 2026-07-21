@@ -15,3 +15,11 @@ npm-debug.log*
 /.claude/
 *.tsbuildinfo
 Thumbs.db
+# Firebase service account key - khoa rieng, tuyet doi khong commit
+*service-account*.json
+*serviceAccount*.json
+firebase-adminsdk-*.json
+
+# Backup .env tam khi chay local - chua secret, tuyet doi khong commit
+.env.backup-*
+.env.*.backup

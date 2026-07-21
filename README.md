@@ -29,8 +29,12 @@ TTS_DEFAULT_LANG=en
 TTS_MAX_LENGTH=200
 
 # Notifications (6.1) - tuy chon
-FCM_SERVER_KEY=
-FCM_ENDPOINT=https://fcm.googleapis.com/fcm/send
+# Service account JSON cua Firebase project (Console > Project settings > Service accounts
+# > Generate new private key). Dung MOT trong hai bien duoi day.
+# Dan ca noi dung JSON tren 1 dong (tien cho Render/Docker):
+FIREBASE_SERVICE_ACCOUNT=
+# ...hoac tro toi file JSON tren dia (tien khi chay local):
+FIREBASE_SERVICE_ACCOUNT_PATH=
 NOTIFICATIONS_SCHEDULER_ENABLED=false
 
 # Chatbot AI (6.2) - bat buoc khi dung POST /api/chat. Lay key tai https://platform.moonshot.ai (Kimi)
@@ -246,7 +250,23 @@ GET /api/tts?text=hello&lang=en&format=link   # -> JSON { audio_url }
 
 ## Notifications / Reminders
 
-Đăng ký device token (FCM), cấu hình lịch nhắc học, gửi push. Nếu không cấu hình `FCM_SERVER_KEY`, push chạy ở chế độ **log** (chỉ ghi log, không cần credential). Bật bộ lập lịch tự động bằng `NOTIFICATIONS_SCHEDULER_ENABLED=true`.
+Đăng ký device token (FCM), cấu hình lịch nhắc học, gửi push. Gửi qua **FCM HTTP v1** (`firebase-admin`). Nếu không cấu hình service account, push chạy ở chế độ **log** (chỉ ghi log, không cần credential). Bật bộ lập lịch tự động bằng `NOTIFICATIONS_SCHEDULER_ENABLED=true`.
+
+**Giờ nhắc theo múi giờ người dùng.** `PUT /api/notifications/reminders/me` nhận `tz_offset_minutes` — số phút cộng vào UTC để ra giờ địa phương (Việt Nam = `420`). `time` được hiểu là giờ địa phương của user. Bản ghi cũ không có field này mặc định `0`, tức giữ nguyên cách hiểu UTC.
+
+```json
+{ "enabled": true, "time": "19:00", "days": [], "tz_offset_minutes": 420 }
+```
+
+Scheduler quét mỗi 60s và cho phép gửi bù trong **5 phút** sau giờ đặt (tránh mất lượt nhắc khi server restart), chống trùng bằng `last_sent_at` theo ngày địa phương. Trước khi gửi sẽ bỏ qua user **đã học trong ngày** (hoàn thành lesson, trả lời bài tập, hoặc làm practice). Nội dung nhắc cá nhân hóa theo `streak_count`.
+
+Mọi push nhắc học kèm data payload chuẩn để app deep-link:
+
+```json
+{ "type": "streak_reminder", "route": "learn", "lesson_id": "" }
+```
+
+Token bị FCM báo `registration-token-not-registered` sẽ được xoá khỏi DB ngay trong lần gửi đó.
 
 ## Submit Lesson Example
 

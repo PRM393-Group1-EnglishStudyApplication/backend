@@ -1,143 +1,291 @@
+import { createHash } from 'node:crypto';
+import mongoose, { Types, type ClientSession } from 'mongoose';
 import { connectDB, disconnectDB } from './config/database.js';
 import { logger } from './config/logger.js';
-import { AchievementModel } from './modules/achievements/model.js';
-import { CourseModel } from './modules/courses/model.js';
-import { ExerciseModel, ExerciseOptionModel } from './modules/exercises/model.js';
+import { AchievementModel, UserAchievementModel, type IAchievement } from './modules/achievements/model.js';
+import { UserModel } from './modules/auth/model.js';
+import { CourseModel, type ICourse } from './modules/courses/model.js';
+import {
+  ExerciseModel,
+  ExerciseOptionModel,
+  type IExercise,
+  type IExerciseOption,
+} from './modules/exercises/model.js';
+import { UserFavoriteVocabularyModel } from './modules/favorites/model.js';
 import { HeartModel } from './modules/hearts/model.js';
 import { LeaderboardModel } from './modules/leaderboard/model.js';
-import { LessonModel } from './modules/lessons/model.js';
-import { UserModel } from './modules/auth/model.js';
+import { LessonModel, type ILesson } from './modules/lessons/model.js';
+import { ProcessedSubmissionModel } from './modules/lessons/processed-submission.model.js';
+import { MatchResultModel } from './modules/multiplayer/model.js';
+import { PracticeAttemptModel } from './modules/practice/model.js';
 import { UserExerciseAnswerModel, UserProgressModel } from './modules/progress/model.js';
-import { UnitModel } from './modules/units/model.js';
-import { LessonVocabularyModel, VocabularyModel } from './modules/vocabulary/model.js';
-import { UserAchievementModel } from './modules/achievements/model.js';
+import { UnitModel, type IUnit } from './modules/units/model.js';
+import {
+  LessonVocabularyModel,
+  VocabularyModel,
+  type ILessonVocabulary,
+  type IVocabulary,
+} from './modules/vocabulary/model.js';
+import { englishCurriculum } from './seed-data/curriculum.generated.js';
+import { buildLessonExercises } from './seed-data/exercise-builder.js';
+import { validateCurriculum, type CurriculumStats } from './seed-data/validator.js';
 
-const courses = [
-  { title: 'English Basics', description: 'Foundational English for new learners', language_id: 1, target_level: 'beginner' },
-  { title: 'Daily Conversation', description: 'Everyday speaking practice', language_id: 1, target_level: 'elementary' },
-  { title: 'TOEIC Foundation', description: 'Core TOEIC vocabulary and grammar', language_id: 1, target_level: 'intermediate' },
-  { title: 'Business English', description: 'Professional communication at work', language_id: 1, target_level: 'advanced' },
-] as const;
+type WithId<T> = T & { _id: Types.ObjectId };
 
-async function resetCollections(): Promise<void> {
-  await Promise.all([
-    UserModel.deleteMany({}),
-    CourseModel.deleteMany({}),
-    UnitModel.deleteMany({}),
-    LessonModel.deleteMany({}),
-    VocabularyModel.deleteMany({}),
-    LessonVocabularyModel.deleteMany({}),
-    ExerciseModel.deleteMany({}),
-    ExerciseOptionModel.deleteMany({}),
-    UserProgressModel.deleteMany({}),
-    UserExerciseAnswerModel.deleteMany({}),
-    HeartModel.deleteMany({}),
-    AchievementModel.deleteMany({}),
-    UserAchievementModel.deleteMany({}),
-    LeaderboardModel.deleteMany({}),
-  ]);
+interface SeedDocuments {
+  courses: WithId<ICourse>[];
+  units: WithId<IUnit>[];
+  lessons: WithId<ILesson>[];
+  vocabulary: WithId<IVocabulary>[];
+  lessonVocabulary: WithId<ILessonVocabulary>[];
+  exercises: WithId<IExercise>[];
+  options: WithId<IExerciseOption>[];
+  achievements: WithId<IAchievement>[];
 }
 
-async function seedCourse(courseInput: (typeof courses)[number], index: number): Promise<void> {
-  const course = await CourseModel.create(courseInput);
-  const unit = await UnitModel.create({
-    course_id: course._id,
-    title: `${course.title} - Unit 1`,
-    order_index: 1,
-  });
+const achievements: IAchievement[] = [
+  { name: 'First Steps', description: 'Hoàn thành cột mốc 10 XP đầu tiên.', required_xp: 10 },
+  { name: 'Rising Learner', description: 'Tích lũy 100 XP.', required_xp: 100 },
+  { name: 'Dedicated Student', description: 'Tích lũy 250 XP.', required_xp: 250 },
+  { name: 'XP Explorer', description: 'Tích lũy 500 XP.', required_xp: 500 },
+  { name: 'Thousand Club', description: 'Tích lũy 1.000 XP.', required_xp: 1000 },
+  { name: 'English Enthusiast', description: 'Tích lũy 2.000 XP.', required_xp: 2000 },
+  { name: 'Language Master', description: 'Tích lũy 3.000 XP.', required_xp: 3000 },
+];
 
-  for (let lessonIndex = 1; lessonIndex <= 2; lessonIndex += 1) {
-    const lesson = await LessonModel.create({
-      unit_id: unit._id,
-      title: `${course.title} Lesson ${lessonIndex}`,
-      order_index: lessonIndex,
-      xp_reward: 10,
+function buildDocuments(): SeedDocuments {
+  const documents: SeedDocuments = {
+    courses: [],
+    units: [],
+    lessons: [],
+    vocabulary: [],
+    lessonVocabulary: [],
+    exercises: [],
+    options: [],
+    achievements: achievements.map((achievement) => ({ _id: new Types.ObjectId(), ...achievement })),
+  };
+
+  for (const course of englishCurriculum) {
+    const courseId = new Types.ObjectId();
+    documents.courses.push({
+      _id: courseId,
+      title: course.title,
+      description: course.description,
+      language_id: course.languageId,
+      target_level: course.targetLevel,
     });
 
-    const vocabularyItems = await VocabularyModel.insertMany([
-      {
-        word: `word_${index}_${lessonIndex}_1`,
-        meaning: 'sample meaning one',
-        pronunciation: '/wɜːrd/',
-        example_sentence: 'This is a sample sentence.',
-      },
-      {
-        word: `word_${index}_${lessonIndex}_2`,
-        meaning: 'sample meaning two',
-        pronunciation: '/wɜːrd/',
-        example_sentence: 'Practice makes progress.',
-      },
-      {
-        word: `word_${index}_${lessonIndex}_3`,
-        meaning: 'sample meaning three',
-        pronunciation: '/wɜːrd/',
-        example_sentence: 'Learning English is useful.',
-      },
-    ]);
+    course.units.forEach((unit, unitIndex) => {
+      const unitId = new Types.ObjectId();
+      documents.units.push({
+        _id: unitId,
+        course_id: courseId,
+        title: unit.title,
+        order_index: unitIndex + 1,
+      });
 
-    await LessonVocabularyModel.insertMany(
-      vocabularyItems.map((vocabulary) => ({
-        lesson_id: lesson._id,
-        vocabulary_id: vocabulary._id,
-      }))
-    );
+      unit.lessons.forEach((lesson, lessonIndex) => {
+        const lessonId = new Types.ObjectId();
+        documents.lessons.push({
+          _id: lessonId,
+          unit_id: unitId,
+          title: lesson.title,
+          order_index: lessonIndex + 1,
+          xp_reward: course.xpReward,
+        });
 
-    const exercises = await ExerciseModel.insertMany([
-      {
-        lesson_id: lesson._id,
-        question: 'Choose the correct meaning of hello.',
-        exercise_type: 'multiple_choice',
-        level: 'easy',
-        correct_answer: 'xin chao',
-        order_index: 1,
-      },
-      {
-        lesson_id: lesson._id,
-        question: 'Translate: thank you',
-        exercise_type: 'translate',
-        level: 'medium',
-        correct_answer: 'cam on',
-        order_index: 2,
-      },
-      {
-        lesson_id: lesson._id,
-        question: 'Fill blank: Good ____',
-        exercise_type: 'fill_blank',
-        level: 'hard',
-        correct_answer: 'morning',
-        order_index: 3,
-      },
-    ]);
+        for (const item of lesson.vocabulary) {
+          const vocabularyId = new Types.ObjectId();
+          documents.vocabulary.push({
+            _id: vocabularyId,
+            word: item.word,
+            meaning: item.meaning,
+            pronunciation: item.pronunciation,
+            example_sentence: item.exampleSentence,
+            ...(item.imageUrl ? { image_url: item.imageUrl } : {}),
+          });
+          documents.lessonVocabulary.push({
+            _id: new Types.ObjectId(),
+            lesson_id: lessonId,
+            vocabulary_id: vocabularyId,
+          });
+        }
 
-    const multipleChoiceExercise = exercises[0];
-    await ExerciseOptionModel.insertMany([
-      { exercise_id: multipleChoiceExercise._id, option_text: 'xin chao', is_correct: true },
-      { exercise_id: multipleChoiceExercise._id, option_text: 'tam biet', is_correct: false },
-      { exercise_id: multipleChoiceExercise._id, option_text: 'cam on', is_correct: false },
-    ]);
+        for (const exercise of buildLessonExercises(lesson)) {
+          const exerciseId = new Types.ObjectId();
+          documents.exercises.push({
+            _id: exerciseId,
+            lesson_id: lessonId,
+            question: exercise.question,
+            exercise_type: exercise.exerciseType,
+            level: exercise.level,
+            correct_answer: exercise.correctAnswer,
+            order_index: exercise.orderIndex,
+          });
+          for (const option of exercise.options) {
+            documents.options.push({
+              _id: new Types.ObjectId(),
+              exercise_id: exerciseId,
+              option_text: option.optionText,
+              is_correct: option.isCorrect,
+              order_index: option.orderIndex,
+            });
+          }
+        }
+      });
+    });
+  }
+
+  return documents;
+}
+
+function userFingerprint(
+  users: ReadonlyArray<{ _id: unknown; clerk_user_id?: string; email: string }>
+): string {
+  const identities = users
+    .map((user) => `${String(user._id)}|${user.clerk_user_id ?? ''}|${user.email.toLowerCase()}`)
+    .sort()
+    .join('\n');
+  return createHash('sha256').update(identities).digest('hex');
+}
+
+async function runPool<T>(items: T[], concurrency: number, worker: (item: T) => Promise<void>): Promise<void> {
+  let nextIndex = 0;
+  async function run(): Promise<void> {
+    while (nextIndex < items.length) {
+      const item = items[nextIndex];
+      nextIndex += 1;
+      await worker(item);
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => run()));
+}
+
+async function verifyPublicImages(): Promise<void> {
+  const urls = englishCurriculum.flatMap((course) =>
+    course.units.flatMap((unit) =>
+      unit.lessons.flatMap((lesson) => lesson.vocabulary.map((item) => item.imageUrl).filter(Boolean))
+    )
+  ) as string[];
+
+  if (urls.length !== 192 || new Set(urls).size !== 192) {
+    throw new Error(`Image preflight expected 192 unique URLs, got ${urls.length}.`);
+  }
+
+  await runPool(urls, 12, async (url) => {
+    const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(15_000) });
+    if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/webp') {
+      throw new Error(`Image preflight failed (${response.status}) for ${url}`);
+    }
+  });
+}
+
+async function resetLearningData(session: ClientSession): Promise<void> {
+  await ProcessedSubmissionModel.deleteMany({}, { session });
+  await UserExerciseAnswerModel.deleteMany({}, { session });
+  await UserProgressModel.deleteMany({}, { session });
+  await PracticeAttemptModel.deleteMany({}, { session });
+  await UserFavoriteVocabularyModel.deleteMany({}, { session });
+  await UserAchievementModel.deleteMany({}, { session });
+  await LeaderboardModel.deleteMany({}, { session });
+  await MatchResultModel.deleteMany({}, { session });
+  await HeartModel.deleteMany({}, { session });
+  await ExerciseOptionModel.deleteMany({}, { session });
+  await ExerciseModel.deleteMany({}, { session });
+  await LessonVocabularyModel.deleteMany({}, { session });
+  await VocabularyModel.deleteMany({}, { session });
+  await LessonModel.deleteMany({}, { session });
+  await UnitModel.deleteMany({}, { session });
+  await CourseModel.deleteMany({}, { session });
+  await AchievementModel.deleteMany({}, { session });
+}
+
+async function insertCurriculum(documents: SeedDocuments, session: ClientSession): Promise<void> {
+  await CourseModel.insertMany(documents.courses, { session });
+  await UnitModel.insertMany(documents.units, { session });
+  await LessonModel.insertMany(documents.lessons, { session });
+  await VocabularyModel.insertMany(documents.vocabulary, { session });
+  await LessonVocabularyModel.insertMany(documents.lessonVocabulary, { session });
+  await ExerciseModel.insertMany(documents.exercises, { session });
+  await ExerciseOptionModel.insertMany(documents.options, { session });
+  await AchievementModel.insertMany(documents.achievements, { session });
+}
+
+async function verifyDatabaseCounts(stats: CurriculumStats, session: ClientSession): Promise<void> {
+  const counts = {
+    courses: await CourseModel.countDocuments({}, { session }),
+    units: await UnitModel.countDocuments({}, { session }),
+    lessons: await LessonModel.countDocuments({}, { session }),
+    vocabulary: await VocabularyModel.countDocuments({}, { session }),
+    exercises: await ExerciseModel.countDocuments({}, { session }),
+    options: await ExerciseOptionModel.countDocuments({}, { session }),
+    achievements: await AchievementModel.countDocuments({}, { session }),
+  };
+
+  for (const key of ['courses', 'units', 'lessons', 'vocabulary', 'exercises', 'options'] as const) {
+    if (counts[key] !== stats[key]) throw new Error(`Database count mismatch for ${key}: ${counts[key]} != ${stats[key]}`);
+  }
+  if (counts.achievements !== achievements.length) {
+    throw new Error(`Database count mismatch for achievements: ${counts.achievements} != ${achievements.length}`);
   }
 }
 
 async function main(): Promise<void> {
-  await connectDB();
-  await resetCollections();
+  const stats = validateCurriculum(englishCurriculum);
+  await verifyPublicImages();
+  const documents = buildDocuments();
+  const expectedDatabase = process.env.SEED_EXPECTED_DATABASE || 'test';
+  const expectedUserCount = Number(process.env.SEED_EXPECTED_USER_COUNT ?? 5);
 
-  for (const [index, course] of courses.entries()) {
-    await seedCourse(course, index + 1);
+  if (!Number.isInteger(expectedUserCount) || expectedUserCount < 0) {
+    throw new Error('SEED_EXPECTED_USER_COUNT must be a non-negative integer.');
   }
 
-  await AchievementModel.insertMany([
-    { name: 'First Lesson', description: 'Complete your first lesson', required_xp: 10 },
-    { name: '100 XP', description: 'Earn 100 total XP', required_xp: 100 },
-    { name: '500 XP', description: 'Earn 500 total XP', required_xp: 500 },
-  ]);
+  await connectDB();
+  const databaseName = mongoose.connection.db?.databaseName;
+  if (databaseName !== expectedDatabase) {
+    throw new Error(`Seed safety check refused database "${databaseName ?? 'unknown'}"; expected "${expectedDatabase}".`);
+  }
 
-  logger.info('Seed completed');
-  await disconnectDB();
+  const usersBefore = await UserModel.find().select('_id clerk_user_id email').lean();
+  if (usersBefore.length !== expectedUserCount) {
+    throw new Error(`Seed safety check expected ${expectedUserCount} existing users, found ${usersBefore.length}.`);
+  }
+  const fingerprintBefore = userFingerprint(usersBefore);
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      await resetLearningData(session);
+      await UserModel.updateMany(
+        {},
+        {
+          $set: { total_xp: 0, streak_count: 0 },
+          $unset: { last_streak_at: '' },
+        },
+        { session }
+      );
+      await insertCurriculum(documents, session);
+      await verifyDatabaseCounts(stats, session);
+
+      const usersAfter = await UserModel.find().select('_id clerk_user_id email').session(session).lean();
+      if (usersAfter.length !== usersBefore.length || userFingerprint(usersAfter) !== fingerprintBefore) {
+        throw new Error('User identity fingerprint changed during seed; transaction will be rolled back.');
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  logger.info(`Seed completed on database ${expectedDatabase}: ${JSON.stringify({ ...stats, achievements: achievements.length, users: usersBefore.length })}`);
+  logger.info(`Preserved user fingerprint: ${fingerprintBefore.slice(0, 12)}`);
 }
 
-main().catch(async (error) => {
-  logger.error(error);
-  await disconnectDB();
-  process.exit(1);
-});
+main()
+  .catch((error) => {
+    logger.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await disconnectDB();
+  });
